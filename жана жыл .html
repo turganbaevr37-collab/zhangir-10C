@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Уютная Новогодняя 3D Комната — Интерактивные Подарки</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js & OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0e0805;
+            font-family: 'Inter', sans-serif;
+            color: #fff8ee;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Warm Glassmorphism UI matching the cozy aesthetic */
+        .warm-glass {
+            background: rgba(34, 20, 12, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 214, 153, 0.22);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 230, 190, 0.15);
+        }
+        .warm-btn {
+            background: linear-gradient(135deg, rgba(66, 38, 22, 0.88), rgba(40, 22, 12, 0.92));
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 205, 135, 0.35);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .warm-btn:hover {
+            background: linear-gradient(135deg, rgba(168, 48, 36, 0.92), rgba(120, 28, 20, 0.95));
+            border-color: rgba(255, 224, 165, 0.65);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 28px rgba(212, 74, 48, 0.4);
+        }
+        .warm-btn:active {
+            transform: translateY(0px) scale(0.98);
+        }
+        .gold-btn {
+            background: linear-gradient(135deg, #c88a2e, #945d14);
+            border: 1px solid rgba(255, 236, 179, 0.6);
+            box-shadow: 0 8px 28px rgba(200, 138, 46, 0.4);
+            transition: all 0.25s ease;
+        }
+        .gold-btn:hover {
+            background: linear-gradient(135deg, #dfa03d, #ab6d19);
+            transform: translateY(-2px);
+            box-shadow: 0 12px 32px rgba(223, 160, 61, 0.55);
+        }
+        .serif-title {
+            font-family: 'Playfair Display', serif;
+        }
+        /* Subtle vignette overlay for warm cinematic atmosphere */
+        #vignette {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            background: radial-gradient(circle at center, transparent 52%, rgba(10, 5, 2, 0.68) 100%);
+            transition: background 0.5s ease;
+        }
+        #vignette.inspect-mode {
+            background: radial-gradient(circle at center, rgba(15, 8, 4, 0.25) 30%, rgba(8, 4, 2, 0.85) 100%);
+        }
+        /* Floating Tooltip */
+        #hover-tooltip {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            transform: translate(-50%, -130%);
+            transition: opacity 0.2s ease, transform 0.15s ease;
+        }
+        /* Custom scrollbar for gift list if opened */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 200, 130, 0.3);
+            border-radius: 999px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 14px rgba(255, 196, 110, 0.25); }
+            50% { box-shadow: 0 0 24px rgba(255, 196, 110, 0.55); }
+        }
+        .glow-pulse {
+            animation: pulseGlow 2.8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+    <div id="vignette"></div>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#120905] transition-opacity duration-700">
+        <div class="w-16 h-16 mb-5 rounded-full border-4 border-amber-500/30 border-t-amber-400 animate-spin"></div>
+        <h1 class="serif-title text-2xl sm:text-3xl text-amber-200 tracking-wide mb-2">Зажигаем гирлянды и камин...</h1>
+        <p class="text-amber-100/60 text-sm">Создаём уютную новогоднюю атмосферу в 3D</p>
+    </div>
+
+    <!-- Top Header & Controls -->
+    <header class="fixed top-0 left-0 right-0 z-10 p-3 sm:p-5 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+        <div class="warm-glass rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3">
+            <span class="text-2xl">🎄</span>
+            <div>
+                <h1 class="serif-title text-base sm:text-lg font-bold text-amber-100 leading-tight">С Новым Годом!</h1>
+                <p class="text-[11px] sm:text-xs text-amber-200/75">Осмотрите комнату и нажмите на любой подарок</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Gift Counter Badge -->
+            <div class="warm-glass rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-2">
+                <span>🎁</span>
+                <span>Открыто: <strong id="opened-count" class="text-amber-400">0</strong> / <span id="total-count">8</span></span>
+            </div>
+
+            <!-- Camera View Presets -->
+            <div class="hidden md:flex warm-glass rounded-xl p-1 gap-1">
+                <button onclick="setCameraPreset('center')" class="px-2.5 py-1.5 rounded-lg text-xs text-amber-100/90 hover:bg-amber-500/25 transition">Обзор</button>
+                <button onclick="setCameraPreset('tree')" class="px-2.5 py-1.5 rounded-lg text-xs text-amber-100/90 hover:bg-amber-500/25 transition">У ёлки</button>
+                <button onclick="setCameraPreset('sofa')" class="px-2.5 py-1.5 rounded-lg text-xs text-amber-100/90 hover:bg-amber-500/25 transition">На диване</button>
+                <button onclick="setCameraPreset('fireplace')" class="px-2.5 py-1.5 rounded-lg text-xs text-amber-100/90 hover:bg-amber-500/25 transition">У камина</button>
+            </div>
+
+            <!-- Sound Toggle Button (Fireplace + Chimes) -->
+            <button id="sound-toggle" onclick="toggleAudio()" title="Звук камина и эффектов" class="warm-glass rounded-xl p-2.5 text-amber-200 hover:bg-amber-500/20 transition flex items-center gap-1.5">
+                <span id="sound-icon" class="text-base">🔇</span>
+                <span class="hidden sm:inline text-xs font-medium" id="sound-label">Звук</span>
+            </button>
+
+            <!-- Close Inspection Button (Visible only in inspection mode) -->
+            <button id="close-inspect-btn" onclick="returnGift()" class="hidden warm-glass rounded-xl w-10 h-10 flex items-center justify-center text-amber-100 hover:bg-red-500/30 hover:border-red-400/50 transition text-lg font-bold" title="Вернуть подарок на место">
+                ✕
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Camera Presets Bar -->
+    <div id="mobile-presets" class="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-10 warm-glass rounded-2xl p-1.5 flex items-center gap-1">
+        <button onclick="setCameraPreset('center')" class="px-3 py-1.5 rounded-xl text-xs text-amber-100 active:bg-amber-500/30">Обзор</button>
+        <button onclick="setCameraPreset('tree')" class="px-3 py-1.5 rounded-xl text-xs text-amber-100 active:bg-amber-500/30">Ёлка</button>
+        <button onclick="setCameraPreset('sofa')" class="px-3 py-1.5 rounded-xl text-xs text-amber-100 active:bg-amber-500/30">Диван</button>
+        <button onclick="setCameraPreset('fireplace')" class="px-3 py-1.5 rounded-xl text-xs text-amber-100 active:bg-amber-500/30">Камин</button>
+    </div>
+
+    <!-- Hover Tooltip -->
+    <div id="hover-tooltip" class="opacity-0 warm-glass rounded-xl px-3.5 py-2 text-center shadow-xl">
+        <div id="tooltip-title" class="text-xs font-semibold text-amber-200">Новогодний подарок</div>
+        <div class="text-[11px] text-amber-100/75">Нажмите, чтобы взять и рассмотреть</div>
+    </div>
+
+    <!-- Inspection HUD (Matches the aesthetic of the reference image) -->
+    <div id="inspect-hud" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2.5 w-[92%] max-w-md pointer-events-none">
+        
+        <!-- Primary Action Button: Open Gift -->
+        <button id="open-gift-btn" onclick="openCurrentGift()" class="pointer-events-auto warm-btn glow-pulse px-7 py-3 rounded-2xl text-sm sm:text-base font-semibold text-amber-50 tracking-wide flex items-center gap-2">
+            <span>✨ Открыть подарок</span>
+        </button>
+
+        <!-- Inspection Info & Rotate Card -->
+        <div class="pointer-events-auto warm-glass rounded-2xl px-5 py-3.5 w-full text-center flex flex-col items-center gap-2">
+            <div class="flex items-center justify-center gap-3 w-full">
+                <button id="spin-btn" onclick="spinGiftStep()" class="px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/30 text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-1.5 transition active:scale-95">
+                    <span>↻</span>
+                    <span>Покрутить</span>
+                </button>
+                <button onclick="returnGift()" class="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs sm:text-sm font-medium text-amber-100/90 transition active:scale-95">
+                    Положить обратно
+                </button>
+            </div>
+
+            <div class="pt-1 border-t border-amber-200/15 w-full">
+                <div id="inspect-gift-label" class="text-sm sm:text-base font-semibold text-amber-200">
+                    Подарок: Загадочная коробка
+                </div>
+                <p id="inspect-gift-desc" class="text-xs text-amber-100/80 mt-1 leading-relaxed">
+                    Тяните мышкой или пальцем по экрану, чтобы покрутить коробку со всех сторон, или нажмите «Открыть подарок»!
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. PROCEDURAL AUDIO ENGINE (Crackling Fireplace & Magical Chimes via Web Audio)
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let isAudioEnabled = false;
+        let fireGainNode = null;
+
+        function initAudio() {
+            if (audioCtx) return;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+
+            // Create warm brown/pink noise + random crackle pops for the fireplace
+            const bufferSize = audioCtx.sampleRate * 4;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            let lastOut = 0.0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                // Warm low rumble
+                output[i] = (lastOut + (0.03 * white)) / 1.03;
+                lastOut = output[i];
+                output[i] *= 1.8;
+                // Random wood crackle sparks
+                if (Math.random() < 0.0008) {
+                    output[i] += (Math.random() * 2 - 1) * 0.65;
+                }
+            }
+
+            const whiteNoise = audioCtx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+            whiteNoise.loop = true;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 650;
+
+            fireGainNode = audioCtx.createGain();
+            fireGainNode.gain.value = 0.0;
+
+            whiteNoise.connect(filter);
+            filter.connect(fireGainNode);
+            fireGainNode.connect(audioCtx.destination);
+            whiteNoise.start(0);
+        }
+
+        function toggleAudio() {
+            initAudio();
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            isAudioEnabled = !isAudioEnabled;
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+            if (isAudioEnabled) {
+                fireGainNode.gain.setTargetAtTime(0.22, audioCtx.currentTime, 0.4);
+                icon.textContent = '🔥';
+                label.textContent = 'Камин вкл';
+                playChime([523.25, 659.25, 783.99], 0.12);
+            } else {
+                fireGainNode.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.2);
+                icon.textContent = '🔇';
+                label.textContent = 'Звук';
+            }
+        }
+
+        function playChime(freqs = [587.33, 783.99, 987.77, 1174.66], duration = 0.35) {
+            if (!isAudioEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            freqs.forEach((f, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, now + idx * 0.06);
+
+                gain.gain.setValueAtTime(0.001, now + idx * 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.06 + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + duration + 0.4);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.06);
+                osc.stop(now + idx * 0.06 + duration + 0.45);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 2. PROCEDURAL CANVAS TEXTURES (Wrapping Paper, Wood, Stone, Rug, Fabric)
+         * ============================================================================
+         */
+        function createWrappingTexture(bgColor, patternColor, accentColor, style = 'snowflakes') {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Subtle paper grain
+            for (let i = 0; i < 3000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+
+            if (style === 'snowflakes') {
+                ctx.strokeStyle = patternColor;
+                ctx.lineWidth = 3;
+                for (let x = 64; x < 512; x += 128) {
+                    for (let y = 64; y < 512; y += 128) {
+                        const ox = x + ((y / 128) % 2) * 32;
+                        drawSnowflake(ctx, ox, y, 22);
+                        ctx.fillStyle = accentColor;
+                        ctx.beginPath();
+                        ctx.arc(ox + 64, y + 64, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (style === 'stripes') {
+                ctx.fillStyle = patternColor;
+                for (let i = -512; i < 1024; i += 64) {
+                    ctx.save();
+                    ctx.translate(i, 0);
+                    ctx.rotate(Math.PI / 4);
+                    ctx.fillRect(0, 0, 22, 1024);
+                    ctx.fillStyle = accentColor;
+                    ctx.fillRect(26, 0, 6, 1024);
+                    ctx.restore();
+                }
+            } else if (style === 'stars') {
+                for (let x = 48; x < 512; x += 96) {
+                    for (let y = 48; y < 512; y += 96) {
+                        drawStar2D(ctx, x + ((y / 96) % 2) * 24, y, 5, 16, 7, patternColor);
+                        ctx.fillStyle = accentColor;
+                        ctx.beginPath();
+                        ctx.arc(x + 48, y + 48, 4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            } else if (style === 'plaid') {
+                ctx.fillStyle = patternColor;
+                ctx.globalAlpha = 0.45;
+                for (let i = 0; i < 512; i += 64) {
+                    ctx.fillRect(i, 0, 24, 512);
+                    ctx.fillRect(0, i, 512, 24);
+                }
+                ctx.fillStyle = accentColor;
+                for (let i = 32; i < 512; i += 64) {
+                    ctx.fillRect(i, 0, 5, 512);
+                    ctx.fillRect(0, i, 512, 5);
+                }
+                ctx.globalAlpha = 1.0;
+            } else if (style === 'polka') {
+                for (let x = 32; x < 512; x += 64) {
+                    for (let y = 32; y < 512; y += 64) {
+                        ctx.fillStyle = patternColor;
+                        ctx.beginPath();
+                        ctx.arc(x + ((y / 64) % 2) * 16, y, 10, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = accentColor;
+                        ctx.beginPath();
+                        ctx.arc(x + ((y / 64) % 2) * 16, y, 4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function drawSnowflake(ctx, cx, cy, r) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            for (let i = 0; i < 6; i++) {
+                ctx.rotate(Math.PI / 3);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, -r);
+                ctx.moveTo(0, -r * 0.55);
+                ctx.lineTo(-r * 0.28, -r * 0.8);
+                ctx.moveTo(0, -r * 0.55);
+                ctx.lineTo(r * 0.28, -r * 0.8);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawStar2D(ctx, cx, cy, spikes, outerR, innerR, color) {
+            let rot = Math.PI / 2 * 3;
+            let step = Math.PI / spikes;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        function createWoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#4a2a16';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const plankHeight = 64;
+            for (let y = 0; y < 512; y += plankHeight) {
+                const shade = (Math.random() - 0.5) * 18;
+                ctx.fillStyle = `rgb(${78 + shade}, ${44 + shade * 0.6}, ${22 + shade * 0.4})`;
+                ctx.fillRect(0, y, 512, plankHeight - 2);
+                // Wood grain lines
+                ctx.strokeStyle = 'rgba(25, 12, 5, 0.28)';
+                ctx.lineWidth = 1.5;
+                for (let g = 0; g < 10; g++) {
+                    ctx.beginPath();
+                    const gy = y + Math.random() * plankHeight;
+                    ctx.moveTo(0, gy);
+                    ctx.bezierCurveTo(170, gy + (Math.random() - 0.5) * 6, 340, gy + (Math.random() - 0.5) * 6, 512, gy);
+                    ctx.stroke();
+                }
+                // Plank gap
+                ctx.fillStyle = '#1e0f07';
+                ctx.fillRect(0, y + plankHeight - 2, 512, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(5, 5);
+            return tex;
+        }
+
+        function createStoneTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#3b322c';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const rows = 8;
+            const rowH = 512 / rows;
+            for (let r = 0; r < rows; r++) {
+                let x = (r % 2) * -35;
+                while (x < 512) {
+                    const w = 70 + Math.random() * 55;
+                    const v = 72 + Math.floor(Math.random() * 36);
+                    ctx.fillStyle = `rgb(${v + 12}, ${v + 4}, ${v - 4})`;
+                    ctx.beginPath();
+                    ctx.roundRect(x + 3, r * rowH + 3, w - 6, rowH - 6, 10);
+                    ctx.fill();
+                    x += w;
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            return tex;
+        }
+
+        function createRugTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            // Deep crimson & gold Persian rug
+            ctx.fillStyle = '#5e1916';
+            ctx.fillRect(0, 0, 512, 512);
+
+            ctx.strokeStyle = '#d4a359';
+            ctx.lineWidth = 18;
+            ctx.strokeRect(24, 24, 464, 464);
+
+            ctx.strokeStyle = '#233b32';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(46, 46, 420, 420);
+
+            // Center medallion
+            ctx.fillStyle = '#8c2820';
+            ctx.beginPath();
+            ctx.ellipse(256, 256, 120, 85, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#e5be73';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            // Subtle woven pattern
+            for (let x = 70; x < 442; x += 32) {
+                for (let y = 70; y < 442; y += 32) {
+                    ctx.fillStyle = 'rgba(235, 195, 120, 0.22)';
+                    ctx.fillRect(x, y, 8, 8);
+                }
+            }
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createSofaFabricTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#7a583c';
+            ctx.fillRect(0, 0, 256, 256);
+
+            ctx.strokeStyle = 'rgba(225, 190, 145, 0.18)';
+            ctx.lineWidth = 2;
+            for (let x = 16; x < 256; x += 32) {
+                for (let y = 16; y < 256; y += 32) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, 10, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 4);
+            return tex;
+        }
+
+        /**
+         * ============================================================================
+         * 3. SCENE INITIALIZATION & LIGHTING
+         * ============================================================================
+         */
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0c0704);
+        scene.fog = new THREE.FogExp2(0x140b06, 0.032);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 60);
+        camera.position.set(0.2, 2.05, 5.4);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 1.35, -1.2);
+        controls.minDistance = 1.8;
+        controls.maxDistance = 7.4;
+        controls.maxPolarAngle = Math.PI * 0.49;
+        controls.minPolarAngle = Math.PI * 0.18;
+        controls.minAzimuthAngle = -Math.PI * 0.48;
+        controls.maxAzimuthAngle = Math.PI * 0.48;
+
+        // Warm Cozy Lighting Setup
+        const hemiLight = new THREE.HemisphereLight(0xffdcb0, 0x3b2214, 0.65);
+        scene.add(hemiLight);
+
+        // Fireplace warm flickering light
+        const fireLight = new THREE.PointLight(0xff6b1a, 3.2, 11, 1.5);
+        fireLight.position.set(-2.9, 0.9, -2.2);
+        fireLight.castShadow = true;
+        fireLight.shadow.mapSize.width = 1024;
+        fireLight.shadow.mapSize.height = 1024;
+        fireLight.shadow.bias = -0.001;
+        scene.add(fireLight);
+
+        // Christmas tree warm golden glow
+        const treeLight = new THREE.PointLight(0xffbe55, 2.2, 10, 1.4);
+        treeLight.position.set(-0.6, 2.1, -2.5);
+        scene.add(treeLight);
+
+        // Floor lamp warm light near sofa
+        const lampLight = new THREE.PointLight(0xffcfa0, 1.9, 9, 1.4);
+        lampLight.position.set(2.3, 2.2, -2.7);
+        lampLight.castShadow = true;
+        scene.add(lampLight);
+
+        // Dedicated inspection spotlight when holding a gift close to the camera
+        const inspectLight = new THREE.PointLight(0xfff1d6, 0, 5);
+        scene.add(inspectLight);
+
+        /**
+         * ============================================================================
+         * 4. COZY ROOM ARCHITECTURE & INTERIOR DESIGN
+         * ============================================================================
+         */
+        const roomGroup = new THREE.Group();
+        scene.add(roomGroup);
+
+        // Hardwood Floor
+        const floorMat = new THREE.MeshStandardMaterial({
+            map: createWoodTexture(),
+            roughness: 0.45,
+            metalness: 0.08
+        });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 11), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        roomGroup.add(floor);
+
+        // Ceiling with wooden beams
+        const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x3d2415, roughness: 0.8 });
+        const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(12, 11), ceilingMat);
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.y = 4.6;
+        roomGroup.add(ceiling);
+
+        for (let x = -4; x <= 4; x += 2.66) {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 11), new THREE.MeshStandardMaterial({ color: 0x29160c, roughness: 0.7 }));
+            beam.position.set(x, 4.49, 0);
+            roomGroup.add(beam);
+        }
+
+        // Walls (Warm plaster & wood wainscoting)
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x5c3c28, roughness: 0.85 });
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.6), wallMat);
+        backWall.position.set(0, 2.3, -4.0);
+        backWall.receiveShadow = true;
+        roomGroup.add(backWall);
+
+        const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.6), wallMat);
+        leftWall.rotation.y = Math.PI / 2;
+        leftWall.position.set(-5.2, 2.3, 0);
+        leftWall.receiveShadow = true;
+        roomGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.6), wallMat);
+        rightWall.rotation.y = -Math.PI / 2;
+        rightWall.position.set(5.2, 2.3, 0);
+        rightWall.receiveShadow = true;
+        roomGroup.add(rightWall);
+
+        // Persian Rug in center
+        const rug = new THREE.Mesh(
+            new THREE.PlaneGeometry(4.6, 3.3),
+            new THREE.MeshStandardMaterial({ map: createRugTexture(), roughness: 0.9 })
+        );
+        rug.rotation.x = -Math.PI / 2;
+        rug.position.set(0.2, 0.01, -0.5);
+        rug.receiveShadow = true;
+        roomGroup.add(rug);
+
+        // Snowy Night Windows on Back Wall
+        function createSnowyWindow(x, y, z) {
+            const winGroup = new THREE.Group();
+            winGroup.position.set(x, y, z);
+
+            // Night sky & snow glass
+            const glassCanvas = document.createElement('canvas');
+            glassCanvas.width = 256;
+            glassCanvas.height = 384;
+            const gctx = glassCanvas.getContext('2d');
+            const grad = gctx.createLinearGradient(0, 0, 0, 384);
+            grad.addColorStop(0, '#0a162b');
+            grad.addColorStop(0.75, '#192f4d');
+            grad.addColorStop(1, '#dce8f5');
+            gctx.fillStyle = grad;
+            gctx.fillRect(0, 0, 256, 384);
+            // Moon & snowflakes outside
+            gctx.fillStyle = 'rgba(255, 250, 230, 0.85)';
+            gctx.beginPath();
+            gctx.arc(190, 70, 22, 0, Math.PI * 2);
+            gctx.fill();
+            gctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 65; i++) {
+                gctx.beginPath();
+                gctx.arc(Math.random() * 256, Math.random() * 340, 1.5 + Math.random() * 2, 0, Math.PI * 2);
+                gctx.fill();
+            }
+
+            const glass = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.25, 1.95),
+                new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(glassCanvas) })
+            );
+            winGroup.add(glass);
+
+            // Wooden Window Frame & Mullions
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2112, roughness: 0.6 });
+            const topF = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 0.12), frameMat);
+            topF.position.y = 1.0;
+            const botF = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.12, 0.18), frameMat);
+            botF.position.y = -1.0;
+            const leftF = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.05, 0.12), frameMat);
+            leftF.position.x = -0.65;
+            const rightF = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.05, 0.12), frameMat);
+            rightF.position.x = 0.65;
+            const midV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.95, 0.08), frameMat);
+            const midH = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.05, 0.08), frameMat);
+            winGroup.add(topF, botF, leftF, rightF, midV, midH);
+
+            // Curtains
+            const curtainMat = new THREE.MeshStandardMaterial({ color: 0x8f765a, roughness: 0.85 });
+            const cLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.35, 12), curtainMat);
+            cLeft.position.set(-0.78, -0.1, 0.1);
+            const cRight = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.35, 12), curtainMat);
+            cRight.position.set(0.78, -0.1, 0.1);
+            winGroup.add(cLeft, cRight);
+
+            roomGroup.add(winGroup);
+        }
+        createSnowyWindow(-1.65, 2.35, -3.95);
+        createSnowyWindow(0.55, 2.35, -3.95);
+
+        /**
+         * ============================================================================
+         * 5. STONE FIREPLACE WITH ANIMATED FIRE, LOGS & STOCKINGS
+         * ============================================================================
+         */
+        const fireplaceGroup = new THREE.Group();
+        fireplaceGroup.position.set(-3.45, 0, -2.2);
+        fireplaceGroup.rotation.y = Math.PI * 0.36;
+        roomGroup.add(fireplaceGroup);
+
+        const stoneMat = new THREE.MeshStandardMaterial({ map: createStoneTexture(), roughness: 0.88 });
+        // Main Stone Chimney Body
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(2.3, 4.5, 0.95), stoneMat);
+        chimney.position.y = 2.25;
+        chimney.castShadow = true;
+        chimney.receiveShadow = true;
+        fireplaceGroup.add(chimney);
+
+        // Hearth base
+        const hearth = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.22, 1.25), stoneMat);
+        hearth.position.set(0, 0.11, 0.12);
+        hearth.receiveShadow = true;
+        fireplaceGroup.add(hearth);
+
+        // Dark Firebox Interior
+        const firebox = new THREE.Mesh(
+            new THREE.BoxGeometry(1.3, 1.05, 0.45),
+            new THREE.MeshBasicMaterial({ color: 0x120602 })
+        );
+        firebox.position.set(0, 0.68, 0.28);
+        fireplaceGroup.add(firebox);
+
+        // Glowing Embers & Logs
+        const emberMat = new THREE.MeshBasicMaterial({ color: 0xff4d00 });
+        const embers = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.32), emberMat);
+        embers.position.set(0, 0.28, 0.32);
+        fireplaceGroup.add(embers);
+
+        const logMat = new THREE.MeshStandardMaterial({ color: 0x2b170b, roughness: 0.9 });
+        for (let i = 0; i < 3; i++) {
+            const log = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.78, 8), logMat);
+            log.rotation.z = Math.PI / 2 + (i - 1) * 0.18;
+            log.rotation.y = (i - 1) * 0.25;
+            log.position.set(0, 0.36 + i * 0.05, 0.34);
+            fireplaceGroup.add(log);
+        }
+
+        // Animated Flame Cones
+        const flames = [];
+        const flameColors = [0xff4500, 0xff8c00, 0xffd000, 0xff5500, 0xffaa00];
+        for (let i = 0; i < 9; i++) {
+            const fMat = new THREE.MeshBasicMaterial({
+                color: flameColors[i % flameColors.length],
+                transparent: true,
+                opacity: 0.85
+            });
+            const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14 + Math.random() * 0.08, 0.55 + Math.random() * 0.25, 7), fMat);
+            flame.position.set((Math.random() - 0.5) * 0.75, 0.56, 0.33 + (Math.random() - 0.5) * 0.1);
+            flame.userData = {
+                baseY: flame.position.y,
+                baseScaleY: 1,
+                speed: 6 + Math.random() * 5,
+                phase: Math.random() * Math.PI * 2
+            };
+            fireplaceGroup.add(flame);
+            flames.push(flame);
+        }
+
+        // Wooden Mantel Shelf
+        const mantel = new THREE.Mesh(
+            new THREE.BoxGeometry(2.55, 0.16, 1.18),
+            new THREE.MeshStandardMaterial({ color: 0x3b1f10, roughness: 0.55 })
+        );
+        mantel.position.set(0, 1.55, 0.12);
+        mantel.castShadow = true;
+        fireplaceGroup.add(mantel);
+
+        // Christmas Wreath above Fireplace
+        const wreath = new THREE.Mesh(
+            new THREE.TorusGeometry(0.42, 0.11, 10, 24),
+            new THREE.MeshStandardMaterial({ color: 0x1b4d24, roughness: 0.75 })
+        );
+        wreath.position.set(0, 2.75, 0.52);
+        fireplaceGroup.add(wreath);
+
+        // Christmas Stockings hanging from Mantel
+        function createStocking(x, colorHex) {
+            const sGroup = new THREE.Group();
+            sGroup.position.set(x, 1.45, 0.68);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.36, 10), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.8 }));
+            leg.position.y = -0.18;
+            const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.22, 10), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.8 }));
+            foot.rotation.z = Math.PI / 2.4;
+            foot.position.set(0.08, -0.36, 0);
+            const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.1, 10), new THREE.MeshStandardMaterial({ color: 0xf7f2e7, roughness: 0.9 }));
+            cuff.position.y = -0.02;
+            sGroup.add(leg, foot, cuff);
+            fireplaceGroup.add(sGroup);
+        }
+        createStocking(-0.85, 0xb8251e);
+        createStocking(0.85, 0xb8251e);
+
+        /**
+         * ============================================================================
+         * 6. DECORATED CHRISTMAS TREE WITH LIGHTS, ORNAMENTS & STAR
+         * ============================================================================
+         */
+        const treeGroup = new THREE.Group();
+        treeGroup.position.set(-0.65, 0, -2.85);
+        roomGroup.add(treeGroup);
+
+        // Tree Trunk
+        const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.24, 0.7, 10),
+            new THREE.MeshStandardMaterial({ color: 0x3b2010, roughness: 0.9 })
+        );
+        trunk.position.y = 0.35;
+        treeGroup.add(trunk);
+
+        // Layered Lush Pine Foliage
+        const pineMat = new THREE.MeshStandardMaterial({ color: 0x16421f, roughness: 0.78 });
+        const tiers = [
+            { r: 1.35, h: 1.35, y: 1.05 },
+            { r: 1.12, h: 1.25, y: 1.75 },
+            { r: 0.88, h: 1.15, y: 2.38 },
+            { r: 0.62, h: 0.95, y: 2.95 },
+            { r: 0.36, h: 0.72, y: 3.42 }
+        ];
+        tiers.forEach(t => {
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 16), pineMat);
+            cone.position.y = t.y;
+            cone.castShadow = true;
+            cone.receiveShadow = true;
+            treeGroup.add(cone);
+        });
+
+        // Glowing Star Topper
+        const starMesh = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.24, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffe47a })
+        );
+        starMesh.position.y = 3.88;
+        treeGroup.add(starMesh);
+
+        // Ornaments (Baubles) & Twinkling Fairy Bulbs on the Tree
+        const ornamentColors = [0xd92b2b, 0xf2b632, 0x2b75d9, 0xe8e8e8, 0xc9387a];
+        const treeBulbs = [];
+
+        for (let i = 0; i < 55; i++) {
+            const t = i / 55;
+            const y = 0.65 + t * 2.95;
+            const maxR = (1 - t * 0.84) * 1.28;
+            const angle = i * 2.39996; // Golden angle distribution
+
+            const isBulb = i % 2 === 0;
+            if (isBulb) {
+                const bulb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.038, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xffdf85 })
+                );
+                bulb.position.set(Math.cos(angle) * maxR, y, Math.sin(angle) * maxR);
+                bulb.userData = { phase: Math.random() * Math.PI * 2 };
+                treeGroup.add(bulb);
+                treeBulbs.push(bulb);
+            } else {
+                const color = ornamentColors[i % ornamentColors.length];
+                const bauble = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.075, 14, 14),
+                    new THREE.MeshStandardMaterial({ color, metalness: 0.72, roughness: 0.2 })
+                );
+                bauble.position.set(Math.cos(angle) * (maxR * 0.96), y, Math.sin(angle) * (maxR * 0.96));
+                treeGroup.add(bauble);
+            }
+        }
+
+        // Wall & Mantel Fairy Light Garlands
+        function createGarlandCurve(points, bulbCount = 28) {
+            const curve = new THREE.CatmullRomCurve3(points);
+            const tubeGeo = new THREE.TubeGeometry(curve, 40, 0.014, 6, false);
+            const tubeMat = new THREE.MeshStandardMaterial({ color: 0x1c3d1e, roughness: 0.8 });
+            const wire = new THREE.Mesh(tubeGeo, tubeMat);
+            roomGroup.add(wire);
+
+            for (let i = 0; i <= bulbCount; i++) {
+                const pt = curve.getPoint(i / bulbCount);
+                const bulb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.035, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xffd778 })
+                );
+                bulb.position.copy(pt);
+                bulb.position.y -= 0.025;
+                bulb.userData = { phase: i * 0.5 };
+                roomGroup.add(bulb);
+                treeBulbs.push(bulb);
+            }
+        }
+
+        // Draped garlands across the back & right walls
+        createGarlandCurve([
+            new THREE.Vector3(-2.3, 3.7, -3.9),
+            new THREE.Vector3(-1.3, 3.3, -3.9),
+            new THREE.Vector3(-0.3, 3.65, -3.9),
+            new THREE.Vector3(0.8, 3.25, -3.9),
+            new THREE.Vector3(2.0, 3.7, -3.9),
+            new THREE.Vector3(3.4, 3.35, -3.9),
+            new THREE.Vector3(4.8, 3.75, -3.9)
+        ], 36);
+
+        /**
+         * ============================================================================
+         * 7. COZY FURNITURE: SOFA, ARMCHAIR, BOOKSHELVES & FLOOR LAMP
+         * ============================================================================
+         */
+        const sofaTex = createSofaFabricTexture();
+        const sofaMat = new THREE.MeshStandardMaterial({ map: sofaTex, roughness: 0.85 });
+        const woodFurnitureMat = new THREE.MeshStandardMaterial({ color: 0x381e10, roughness: 0.6 });
+
+        // Plush Sofa on the Right
+        const sofaGroup = new THREE.Group();
+        sofaGroup.position.set(2.35, 0, -2.05);
+        sofaGroup.rotation.y = -0.35;
+        roomGroup.add(sofaGroup);
+
+        const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.42, 1.05), sofaMat);
+        sofaBase.position.y = 0.28;
+        sofaBase.castShadow = true;
+        sofaBase.receiveShadow = true;
+        sofaGroup.add(sofaBase);
+
+        const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.72, 0.28), sofaMat);
+        sofaBack.position.set(0, 0.76, -0.38);
+        sofaBack.castShadow = true;
+        sofaGroup.add(sofaBack);
+
+        // Seat cushions
+        for (let cx of [-0.6, 0.6]) {
+            const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.16, 0.82), sofaMat);
+            cushion.position.set(cx, 0.54, 0.06);
+            cushion.receiveShadow = true;
+            sofaGroup.add(cushion);
+        }
+        // Armrests
+        for (let ax of [-1.18, 1.18]) {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 1.05), sofaMat);
+            arm.position.set(ax, 0.52, 0);
+            arm.castShadow = true;
+            sofaGroup.add(arm);
+        }
+        // Cozy Red Tartan Throw Blanket & Decorative Pillows on Sofa
+        const pillowRed = new THREE.Mesh(
+            new THREE.BoxGeometry(0.38, 0.38, 0.14),
+            new THREE.MeshStandardMaterial({ color: 0x9e241e, roughness: 0.9 })
+        );
+        pillowRed.position.set(-0.88, 0.78, -0.16);
+        pillowRed.rotation.set(-0.2, 0.25, 0.1);
+        sofaGroup.add(pillowRed);
+
+        const pillowGreen = new THREE.Mesh(
+            new THREE.BoxGeometry(0.36, 0.36, 0.14),
+            new THREE.MeshStandardMaterial({ color: 0x244a32, roughness: 0.9 })
+        );
+        pillowGreen.position.set(0.88, 0.78, -0.16);
+        pillowGreen.rotation.set(-0.2, -0.25, -0.1);
+        sofaGroup.add(pillowGreen);
+
+        // Cozy Wingback Armchair in Foreground Right
+        const chairGroup = new THREE.Group();
+        chairGroup.position.set(3.25, 0, -0.25);
+        chairGroup.rotation.y = -0.95;
+        roomGroup.add(chairGroup);
+
+        const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.44, 0.95), sofaMat);
+        chairSeat.position.y = 0.28;
+        chairSeat.castShadow = true;
+        chairSeat.receiveShadow = true;
+        chairGroup.add(chairSeat);
+
+        const chairBack = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.85, 0.24), sofaMat);
+        chairBack.position.set(0, 0.82, -0.36);
+        chairBack.castShadow = true;
+        chairGroup.add(chairBack);
+
+        for (let ax of [-0.46, 0.46]) {
+            const cArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.56, 0.95), sofaMat);
+            cArm.position.set(ax, 0.52, 0);
+            chairGroup.add(cArm);
+        }
+
+        // Warm Floor Lamp beside Sofa
+        const lampGroup = new THREE.Group();
+        lampGroup.position.set(1.3, 0, -3.15);
+        roomGroup.add(lampGroup);
+
+        const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.95, 10), woodFurnitureMat);
+        lampPole.position.y = 0.98;
+        const lampShade = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.36, 0.42, 16, 1, true),
+            new THREE.MeshStandardMaterial({ color: 0xffe4b5, emissive: 0xff9d3b, emissiveIntensity: 0.65, side: THREE.DoubleSide })
+        );
+        lampShade.position.y = 1.95;
+        lampGroup.add(lampPole, lampShade);
+
+        // Wooden Bookshelf on Back-Right Wall
+        const shelfGroup = new THREE.Group();
+        shelfGroup.position.set(3.65, 0, -3.65);
+        roomGroup.add(shelfGroup);
+
+        const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.1, 0.38), woodFurnitureMat);
+        shelfBack.position.y = 1.55;
+        shelfGroup.add(shelfBack);
+
+        const bookColors = [0x8c241c, 0x1f472e, 0x243b5e, 0xb8862d, 0x5c3317];
+        for (let sy of [0.7, 1.4, 2.1, 2.8]) {
+            const plank = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.06, 0.42), woodFurnitureMat);
+            plank.position.y = sy;
+            shelfGroup.add(plank);
+            for (let bx = -0.72; bx <= 0.72; bx += 0.14) {
+                if (Math.random() > 0.25) {
+                    const bh = 0.28 + Math.random() * 0.14;
+                    const book = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.1, bh, 0.28),
+                        new THREE.MeshStandardMaterial({ color: bookColors[Math.floor(Math.random() * bookColors.length)] })
+                    );
+                    book.position.set(bx, sy + bh / 2 + 0.03, 0.04);
+                    shelfGroup.add(book);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. DETAILED 3D PRIZE MODELS INSIDE THE GIFT BOXES
+         * ============================================================================
+         */
+        function buildPrizeModel(type) {
+            const prize = new THREE.Group();
+
+            if (type === 'iphone') {
+                // iPhone 15 Pro Titanium
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.32, 0.64, 0.036),
+                    new THREE.MeshStandardMaterial({ color: 0x8d8880, metalness: 0.85, roughness: 0.25 })
+                );
+                // Glowing OLED Screen
+                const screenCanvas = document.createElement('canvas');
+                screenCanvas.width = 256;
+                screenCanvas.height = 512;
+                const sctx = screenCanvas.getContext('2d');
+                const grad = sctx.createLinearGradient(0, 0, 256, 512);
+                grad.addColorStop(0, '#182438');
+                grad.addColorStop(0.5, '#d49a55');
+                grad.addColorStop(1, '#101622');
+                sctx.fillStyle = grad;
+                sctx.fillRect(0, 0, 256, 512);
+                // Dynamic Island
+                sctx.fillStyle = '#000';
+                sctx.beginPath();
+                sctx.roundRect(88, 18, 80, 20, 10);
+                sctx.fill();
+                sctx.fillStyle = '#fff';
+                sctx.font = 'bold 42px Inter, sans-serif';
+                sctx.textAlign = 'center';
+                sctx.fillText('00:00', 128, 110);
+                sctx.font = '18px Inter, sans-serif';
+                sctx.fillText('С Новым Годом!', 128, 142);
+
+                const screen = new THREE.Mesh(
+                    new THREE.PlaneGeometry(0.295, 0.61),
+                    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(screenCanvas) })
+                );
+                screen.position.z = 0.019;
+
+                // Triple Camera Bump on Back
+                const camBump = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.13, 0.14, 0.015),
+                    new THREE.MeshStandardMaterial({ color: 0x6b6760, metalness: 0.8, roughness: 0.3 })
+                );
+                camBump.position.set(0.075, 0.22, -0.022);
+                prize.add(body, screen, camBump);
+
+                const lensMat = new THREE.MeshStandardMaterial({ color: 0x11151c, metalness: 0.9, roughness: 0.1 });
+                [[-0.03, 0.035], [-0.03, -0.035], [0.03, 0]].forEach(([lx, ly]) => {
+                    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 14), lensMat);
+                    lens.rotation.x = Math.PI / 2;
+                    lens.position.set(0.075 + lx, 0.22 + ly, -0.028);
+                    prize.add(lens);
+                });
+
+            } else if (type === 'money') {
+                // Stack of Crisp Banknotes with Currency Band
+                const billCanvas = document.createElement('canvas');
+                billCanvas.width = 256;
+                billCanvas.height = 128;
+                const bctx = billCanvas.getContext('2d');
+                bctx.fillStyle = '#cce3c8';
+                bctx.fillRect(0, 0, 256, 128);
+                bctx.strokeStyle = '#2d6338';
+                bctx.lineWidth = 8;
+                bctx.strokeRect(10, 10, 236, 108);
+                bctx.fillStyle = '#1f4d29';
+                bctx.font = 'bold 34px serif';
+                bctx.textAlign = 'center';
+                bctx.fillText('100 $', 128, 74);
+
+                const billTex = new THREE.CanvasTexture(billCanvas);
+                for (let i = 0; i < 3; i++) {
+                    const stack = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.54, 0.11, 0.25),
+                        [
+                            new THREE.MeshStandardMaterial({ color: 0x9ab895 }),
+                            new THREE.MeshStandardMaterial({ color: 0x9ab895 }),
+                            new THREE.MeshStandardMaterial({ map: billTex }),
+                            new THREE.MeshStandardMaterial({ color: 0x9ab895 }),
+                            new THREE.MeshStandardMaterial({ color: 0x9ab895 }),
+                            new THREE.MeshStandardMaterial({ color: 0x9ab895 })
+                        ]
+                    );
+                    stack.position.set((i - 1) * 0.04, i * 0.11 - 0.08, (i % 2) * 0.04);
+                    stack.rotation.y = (i - 1) * 0.14;
+
+                    // Gold/White Paper Currency Strap
+                    const strap = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.09, 0.114, 0.254),
+                        new THREE.MeshStandardMaterial({ color: 0xf5d061, roughness: 0.4 })
+                    );
+                    stack.add(strap);
+                    prize.add(stack);
+                }
+
+            } else if (type === 'car') {
+                // Sleek Red Sports Car Miniature
+                const carPaint = new THREE.MeshStandardMaterial({ color: 0xd91e18, metalness: 0.78, roughness: 0.18 });
+                const glassMat = new THREE.MeshStandardMaterial({ color: 0x162230, metalness: 0.9, roughness: 0.1 });
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.34), carPaint);
+                const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.28), glassMat);
+                cabin.position.set(-0.04, 0.12, 0);
+                const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.34), carPaint);
+                spoiler.position.set(-0.35, 0.11, 0);
+                prize.add(chassis, cabin, spoiler);
+
+                // Wheels & Gold Rims
+                const tireMat = new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.8 });
+                const rimMat = new THREE.MeshStandardMaterial({ color: 0xf0c44d, metalness: 0.85, roughness: 0.2 });
+                [[-0.22, 0.17], [-0.22, -0.17], [0.23, 0.17], [0.23, -0.17]].forEach(([wx, wz]) => {
+                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 16), tireMat);
+                    wheel.rotation.x = Math.PI / 2;
+                    wheel.position.set(wx, -0.05, wz);
+                    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.054, 12), rimMat);
+                    rim.rotation.x = Math.PI / 2;
+                    rim.position.set(wx, -0.05, wz);
+                    prize.add(wheel, rim);
+                });
+                // Glowing Headlights
+                [-0.11, 0.11].forEach(hz => {
+                    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff7cc }));
+                    hl.position.set(0.38, 0.01, hz);
+                    prize.add(hl);
+                });
+
+            } else if (type === 'key') {
+                // Ornate Golden House Key + House-shaped Keychain
+                const goldMat = new THREE.MeshStandardMaterial({ color: 0xffcc4d, metalness: 0.9, roughness: 0.18 });
+                const bowRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.024, 12, 24), goldMat);
+                bowRing.position.y = 0.22;
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 12), goldMat);
+                shaft.position.y = -0.05;
+                const bit1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.02), goldMat);
+                bit1.position.set(0.05, -0.18, 0);
+                const bit2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.02), goldMat);
+                bit2.position.set(0.04, -0.24, 0);
+
+                // House Charm attached to Key
+                const houseBody = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.14, 0.11, 0.03),
+                    new THREE.MeshStandardMaterial({ color: 0x8c241c, roughness: 0.4 })
+                );
+                houseBody.position.set(-0.14, 0.14, 0.02);
+                houseBody.rotation.z = 0.25;
+                const houseRoof = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.11, 0.08, 4),
+                    goldMat
+                );
+                houseRoof.rotation.y = Math.PI / 4;
+                houseRoof.position.set(-0.16, 0.23, 0.02);
+                houseRoof.rotation.z = 0.25;
+                prize.add(bowRing, shaft, bit1, bit2, houseBody, houseRoof);
+
+            } else if (type === 'clothes') {
+                // Folded Designer Winter Hoodie/Sweater with Gold Tag
+                const fabricMat = new THREE.MeshStandardMaterial({ color: 0xf2ece1, roughness: 0.88 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0xb82921, roughness: 0.85 });
+                const foldedBody = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.18, 0.42), fabricMat);
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.546, 0.05, 0.426), stripeMat);
+                const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 10, 20), stripeMat);
+                collar.rotation.x = Math.PI / 2;
+                collar.position.set(0, 0.1, -0.1);
+                const tag = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.08, 0.01, 0.12),
+                    new THREE.MeshStandardMaterial({ color: 0xd9a74a, metalness: 0.7 })
+                );
+                tag.position.set(0.14, 0.1, 0.08);
+                tag.rotation.y = 0.4;
+                prize.add(foldedBody, stripe, collar, tag);
+
+            } else if (type === 'rolex') {
+                // Luxury Gold & Emerald Watch
+                const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c84c, metalness: 0.92, roughness: 0.15 });
+                const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x0b5e34, metalness: 0.5, roughness: 0.2 });
+
+                const strap = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 10, 28), goldMat);
+                strap.scale.set(0.85, 1, 1.3);
+                const caseMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.06, 24), goldMat);
+                caseMesh.rotation.x = Math.PI / 2;
+                caseMesh.position.z = 0.22;
+
+                const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.065, 24), emeraldMat);
+                dial.rotation.x = Math.PI / 2;
+                dial.position.z = 0.222;
+
+                const hand1 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.01), goldMat);
+                hand1.position.set(0, 0.03, 0.26);
+                const hand2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.012, 0.01), goldMat);
+                hand2.position.set(0.03, 0, 0.26);
+
+                prize.add(strap, caseMesh, dial, hand1, hand2);
+
+            } else if (type === 'gaming') {
+                // RGB Gaming Headphones & Wireless Mouse
+                const darkMat = new THREE.MeshStandardMaterial({ color: 0x1d2026, metalness: 0.5, roughness: 0.35 });
+                const rgbMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+
+                const headband = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 10, 24, Math.PI), darkMat);
+                headband.position.set(-0.08, 0.05, 0);
+
+                [-0.22, 0.22].forEach(ex => {
+                    const earcup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 16), darkMat);
+                    earcup.rotation.z = Math.PI / 2;
+                    earcup.position.set(-0.08 + ex, 0.03, 0);
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.008, 8, 20), rgbMat);
+                    ring.rotation.y = Math.PI / 2;
+                    ring.position.set(-0.08 + ex + (ex > 0 ? 0.032 : -0.032), 0.03, 0);
+                    prize.add(earcup, ring);
+                });
+
+                // Gaming Mouse beside Headphones
+                const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.06, 0.2), darkMat);
+                mouse.position.set(0.24, -0.1, 0.08);
+                const mouseGlow = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.015, 0.16), new THREE.MeshBasicMaterial({ color: 0xff33aa }));
+                mouseGlow.position.set(0.24, -0.11, 0.08);
+                prize.add(headband, mouse, mouseGlow);
+
+            } else if (type === 'console') {
+                // Sleek Next-Gen Console (PS5 Style) & DualSense Controller
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.25 });
+                const coreMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.4 });
+                const blueGlow = new THREE.MeshBasicMaterial({ color: 0x2998ff });
+
+                const core = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.56, 0.34), coreMat);
+                const plateL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.37), whiteMat);
+                plateL.position.x = -0.065;
+                plateL.rotation.z = 0.03;
+                const plateR = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.6, 0.37), whiteMat);
+                plateR.position.x = 0.065;
+                plateR.rotation.z = -0.03;
+                const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.52, 0.015), blueGlow);
+                ledStrip.position.set(0.052, 0, 0.17);
+
+                // Gamepad
+                const pad = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.14), whiteMat);
+                pad.position.set(0.22, -0.22, 0.12);
+                pad.rotation.y = -0.35;
+                prize.add(core, plateL, plateR, ledStrip, pad);
+            }
+
+            return prize;
+        }
+
+        /**
+         * ============================================================================
+         * 9. GIFT BOXES FACTORY (Varied Shapes, Sizes, Ribbons, Bows & Locations)
+         * ============================================================================
+         */
+        const giftBoxes = [];
+        const interactiveMeshes = [];
+
+        const giftDefinitions = [
+            {
+                id: 'iphone',
+                title: 'iPhone 15 Pro Titanium',
+                desc: 'Новенький флагманский смартфон в титановом корпусе — чтобы снимать лучшие моменты нового года!',
+                shape: 'box',
+                size: [0.34, 0.22, 0.42],
+                pos: [-0.25, 0.11, -1.75],
+                rotY: 0.35,
+                wrap: ['#1e5932', '#f7e7b4', '#d93829', 'snowflakes'],
+                ribbonColor: 0xd9a74a
+            },
+            {
+                id: 'car',
+                title: 'Ключи и модель спорткара мечты',
+                desc: 'Стремительный красный спорткар уже ждёт у входа! Пусть новый год будет полон драйва и скорости!',
+                shape: 'box',
+                size: [0.58, 0.34, 0.44],
+                pos: [-1.15, 0.17, -1.95],
+                rotY: -0.45,
+                wrap: ['#9e1f19', '#f5d27a', '#ffffff', 'stripes'],
+                ribbonColor: 0xf5d27a
+            },
+            {
+                id: 'rolex',
+                title: 'Часы Rolex Day-Date Gold',
+                desc: 'Легендарные золотые часы с изумрудным циферблатом — символ точного времени и больших побед!',
+                shape: 'cylinder',
+                size: [0.22, 0.26, 0.22],
+                pos: [3.15, 0.63, -0.18], // Sitting right on the cozy armchair!
+                rotY: 0.2,
+                wrap: ['#14452b', '#ffd666', '#ffffff', 'stars'],
+                ribbonColor: 0xd42c24
+            },
+            {
+                id: 'money',
+                title: 'Крупный финансовый бонус',
+                desc: 'Увесистые пачки хрустящих купюр на исполнение самых смелых желаний и путешествий в новом году!',
+                shape: 'box',
+                size: [0.44, 0.26, 0.34],
+                pos: [1.85, 0.75, -1.85], // Sitting on the sofa!
+                rotY: 0.25,
+                wrap: ['#1f3a5c', '#e6c26e', '#ffffff', 'polka'],
+                ribbonColor: 0xe6c26e
+            },
+            {
+                id: 'console',
+                title: 'Игровая приставка нового поколения',
+                desc: 'Мощная консоль с геймпадом для уютных зимних вечеров и захватывающих приключений!',
+                shape: 'tall',
+                size: [0.42, 0.56, 0.36],
+                pos: [-2.35, 0.28, -1.45], // Near the warm fireplace!
+                rotY: 0.65,
+                wrap: ['#b52821', '#ffffff', '#225936', 'plaid'],
+                ribbonColor: 0xf7f3e8
+            },
+            {
+                id: 'key',
+                title: 'Ключ от собственного дома',
+                desc: 'Золотой ключ от нового просторного дома, где всегда будет так же тепло и уютно, как у этого камина!',
+                shape: 'box',
+                size: [0.32, 0.24, 0.32],
+                pos: [2.75, 0.74, -2.05], // Sitting on the right side of the sofa!
+                rotY: -0.4,
+                wrap: ['#75223b', '#f7d674', '#ffffff', 'snowflakes'],
+                ribbonColor: 0xf7d674
+            },
+            {
+                id: 'clothes',
+                title: 'Новая дизайнерская одежда',
+                desc: 'Тёплый и стильный зимний образ из новой коллекции для ярких прогулок и праздников!',
+                shape: 'flat',
+                size: [0.54, 0.20, 0.46],
+                pos: [0.35, 0.10, -2.15], // Under the Christmas tree!
+                rotY: -0.25,
+                wrap: ['#d9cbb8', '#9e241e', '#244a32', 'plaid'],
+                ribbonColor: 0x9e241e
+            },
+            {
+                id: 'gaming',
+                title: 'Топовые игровые девайсы',
+                desc: 'Беспроводная гарнитура с объёмным звуком и ультралёгкая RGB-мышь для максимального погружения!',
+                shape: 'box',
+                size: [0.44, 0.32, 0.38],
+                pos: [-0.65, 0.16, -1.35], // Front of the Christmas tree!
+                rotY: 0.12,
+                wrap: ['#214d33', '#d4382c', '#ffe28a', 'stars'],
+                ribbonColor: 0xffe28a
+            }
+        ];
+
+        function createGiftBox(def) {
+            const root = new THREE.Group();
+            root.position.set(...def.pos);
+            root.rotation.y = def.rotY;
+
+            const wrapTex = createWrappingTexture(...def.wrap);
+            const boxMat = new THREE.MeshStandardMaterial({ map: wrapTex, roughness: 0.55 });
+            const ribbonMat = new THREE.MeshStandardMaterial({
+                color: def.ribbonColor,
+                metalness: 0.45,
+                roughness: 0.28
+            });
+
+            const baseGroup = new THREE.Group();
+            const lidGroup = new THREE.Group();
+
+            if (def.shape === 'cylinder') {
+                const [r, h] = def.size;
+                const bodyH = h * 0.78;
+                const lidH = h * 0.25;
+
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, bodyH, 24), boxMat);
+                body.position.y = -h / 2 + bodyH / 2;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                baseGroup.add(body);
+
+                // Vertical ribbons around cylinder
+                const rib1 = new THREE.Mesh(new THREE.BoxGeometry(r * 2.03, bodyH, 0.045), ribbonMat);
+                rib1.position.y = body.position.y;
+                const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.045, bodyH, r * 2.03), ribbonMat);
+                rib2.position.y = body.position.y;
+                baseGroup.add(rib1, rib2);
+
+                // Cylinder Lid
+                lidGroup.position.y = h / 2 - lidH / 2;
+                const lid = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.04, r * 1.04, lidH, 24), boxMat);
+                lid.castShadow = true;
+                const lRib1 = new THREE.Mesh(new THREE.BoxGeometry(r * 2.1, lidH + 0.006, 0.048), ribbonMat);
+                const lRib2 = new THREE.Mesh(new THREE.BoxGeometry(0.048, lidH + 0.006, r * 2.1), ribbonMat);
+                lidGroup.add(lid, lRib1, lRib2);
+
+                addBowToLid(lidGroup, lidH / 2, ribbonMat);
+            } else {
+                const [w, h, d] = def.size;
+                const bodyH = h * 0.78;
+                const lidH = h * 0.24;
+
+                const body = new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, d), boxMat);
+                body.position.y = -h / 2 + bodyH / 2;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                baseGroup.add(body);
+
+                // Crossed Satin Ribbons on Base
+                const ribX = new THREE.Mesh(new THREE.BoxGeometry(w + 0.008, bodyH, 0.05), ribbonMat);
+                ribX.position.y = body.position.y;
+                const ribZ = new THREE.Mesh(new THREE.BoxGeometry(0.05, bodyH, d + 0.008), ribbonMat);
+                ribZ.position.y = body.position.y;
+                baseGroup.add(ribX, ribZ);
+
+                // Box Lid
+                lidGroup.position.y = h / 2 - lidH / 2;
+                const lid = new THREE.Mesh(new THREE.BoxGeometry(w + 0.024, lidH, d + 0.024), boxMat);
+                lid.castShadow = true;
+                const lRibX = new THREE.Mesh(new THREE.BoxGeometry(w + 0.032, lidH + 0.006, 0.052), ribbonMat);
+                const lRibZ = new THREE.Mesh(new THREE.BoxGeometry(0.052, lidH + 0.006, d + 0.032), ribbonMat);
+                lidGroup.add(lid, lRibX, lRibZ);
+
+                addBowToLid(lidGroup, lidH / 2, ribbonMat);
+            }
+
+            // Inner dark cavity lining + 3D Prize Model inside
+            const prizeModel = buildPrizeModel(def.id);
+            prizeModel.visible = false;
+            prizeModel.position.y = 0.02;
+
+            root.add(baseGroup, lidGroup, prizeModel);
+            scene.add(root);
+
+            const giftObj = {
+                def,
+                root,
+                baseGroup,
+                lidGroup,
+                prizeModel,
+                homePos: new THREE.Vector3(...def.pos),
+                homeRot: new THREE.Euler(0, def.rotY, 0),
+                isOpened: false,
+                openProgress: 0
+            };
+
+            // Tag every mesh for raycasting
+            root.traverse(child => {
+                if (child.isMesh) {
+                    child.userData.giftObj = giftObj;
+                    interactiveMeshes.push(child);
+                }
+            });
+
+            giftBoxes.push(giftObj);
+        }
+
+        function addBowToLid(lidGroup, topY, ribbonMat) {
+            const bowGroup = new THREE.Group();
+            bowGroup.position.y = topY + 0.02;
+
+            const knot = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), ribbonMat);
+            bowGroup.add(knot);
+
+            for (let i = 0; i < 4; i++) {
+                const loop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.016, 8, 18), ribbonMat);
+                loop.rotation.y = (i * Math.PI) / 2 + Math.PI / 4;
+                loop.rotation.x = Math.PI / 3;
+                loop.position.set(
+                    Math.cos(loop.rotation.y) * 0.04,
+                    0.02,
+                    -Math.sin(loop.rotation.y) * 0.04
+                );
+                bowGroup.add(loop);
+            }
+            lidGroup.add(bowGroup);
+        }
+
+        giftDefinitions.forEach(createGiftBox);
+        document.getElementById('total-count').textContent = giftBoxes.length;
+
+        /**
+         * ============================================================================
+         * 10. CELEBRATION SPARKLES & AMBIENT DUST PARTICLES
+         * ============================================================================
+         */
+        const particles = [];
+        const particleGeo = new THREE.SphereGeometry(0.018, 6, 6);
+
+        function spawnConfettiBurst(origin) {
+            const colors = [0xffd700, 0xff5252, 0x69f0ae, 0x40c4ff, 0xffffff];
+            for (let i = 0; i < 75; i++) {
+                const pMat = new THREE.MeshBasicMaterial({
+                    color: colors[i % colors.length],
+                    transparent: true,
+                    opacity: 1
+                });
+                const p = new THREE.Mesh(particleGeo, pMat);
+                p.position.copy(origin);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI * 0.7;
+                const speed = 1.4 + Math.random() * 2.4;
+                p.userData = {
+                    vel: new THREE.Vector3(
+                        Math.sin(phi) * Math.cos(theta) * speed,
+                        Math.cos(phi) * speed + 0.8,
+                        Math.sin(phi) * Math.sin(theta) * speed
+                    ),
+                    life: 1.0
+                };
+                scene.add(p);
+                particles.push(p);
+            }
+        }
+
+        // Ambient warm floating dust motes in the room
+        const dustCount = 120;
+        const dustPositions = new Float32Array(dustCount * 3);
+        for (let i = 0; i < dustCount; i++) {
+            dustPositions[i * 3] = (Math.random() - 0.5) * 8;
+            dustPositions[i * 3 + 1] = 0.2 + Math.random() * 3.8;
+            dustPositions[i * 3 + 2] = -3.6 + Math.random() * 6.5;
+        }
+        const dustGeo = new THREE.BufferGeometry();
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+        const dustMat = new THREE.PointsMaterial({
+            color: 0xffe0a3,
+            size: 0.032,
+            transparent: true,
+            opacity: 0.55
+        });
+        const dustPoints = new THREE.Points(dustGeo, dustMat);
+        scene.add(dustPoints);
+
+        /**
+         * ============================================================================
+         * 11. INTERACTION LOGIC: RAYCASTING, INSPECTION MODE, DRAG ROTATION & UNBOXING
+         * ============================================================================
+         */
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2(-99, -99);
+        let hoveredGift = null;
+        let activeGift = null; // Currently inspected gift
+        let isDraggingInspect = false;
+        let prevDragPos = { x: 0, y: 0 };
+        let pointerDownPos = { x: 0, y: 0 };
+        let inspectRotOffset = new THREE.Euler(0.28, 0.45, 0);
+
+        const tooltipEl = document.getElementById('hover-tooltip');
+        const tooltipTitleEl = document.getElementById('tooltip-title');
+        const inspectHudEl = document.getElementById('inspect-hud');
+        const openGiftBtn = document.getElementById('open-gift-btn');
+        const closeInspectBtn = document.getElementById('close-inspect-btn');
+        const inspectLabelEl = document.getElementById('inspect-gift-label');
+        const inspectDescEl = document.getElementById('inspect-gift-desc');
+        const vignetteEl = document.getElementById('vignette');
+
+        function updatePointerCoords(clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+        }
+
+        // Pointer Move: Hover highlight or Rotate Inspected Gift
+        window.addEventListener('pointermove', (e) => {
+            updatePointerCoords(e.clientX, e.clientY);
+
+            if (activeGift) {
+                if (isDraggingInspect) {
+                    const dx = e.clientX - prevDragPos.x;
+                    const dy = e.clientY - prevDragPos.y;
+                    inspectRotOffset.y += dx * 0.012;
+                    inspectRotOffset.x = Math.max(-1.1, Math.min(1.1, inspectRotOffset.x + dy * 0.012));
+                    prevDragPos = { x: e.clientX, y: e.clientY };
+                }
+                return;
+            }
+
+            // Room mode hover detection
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes, false);
+
+            if (hits.length > 0) {
+                const gift = hits[0].object.userData.giftObj;
+                if (hoveredGift !== gift) {
+                    hoveredGift = gift;
+                    document.body.style.cursor = 'pointer';
+                    tooltipTitleEl.textContent = gift.isOpened
+                        ? `🎁 ${gift.def.title} (Открыт)`
+                        : '🎁 Новогодний подарок';
+                }
+                tooltipEl.style.left = `${e.clientX}px`;
+                tooltipEl.style.top = `${e.clientY}px`;
+                tooltipEl.classList.remove('opacity-0');
+            } else {
+                if (hoveredGift) {
+                    hoveredGift = null;
+                    document.body.style.cursor = 'grab';
+                    tooltipEl.classList.add('opacity-0');
+                }
+            }
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+            if (activeGift) {
+                isDraggingInspect = true;
+                prevDragPos = { x: e.clientX, y: e.clientY };
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            isDraggingInspect = false;
+            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+            // Only register click if pointer didn't drag camera/object significantly
+            if (dist < 7 && !activeGift) {
+                updatePointerCoords(e.clientX, e.clientY);
+                raycaster.setFromCamera(pointer, camera);
+                const hits = raycaster.intersectObjects(interactiveMeshes, false);
+                if (hits.length > 0) {
+                    selectGiftForInspection(hits[0].object.userData.giftObj);
+                }
+            }
+        });
+
+        function selectGiftForInspection(gift) {
+            activeGift = gift;
+            controls.enabled = false;
+            hoveredGift = null;
+            tooltipEl.classList.add('opacity-0');
+            document.body.style.cursor = 'grab';
+
+            inspectRotOffset.set(0.32, 0.4, 0);
+            inspectHudEl.classList.remove('hidden');
+            closeInspectBtn.classList.remove('hidden');
+            vignetteEl.classList.add('inspect-mode');
+
+            playChime([523.25, 659.25], 0.25);
+            updateInspectHUD();
+        }
+
+        function updateInspectHUD() {
+            if (!activeGift) return;
+            if (activeGift.isOpened) {
+                openGiftBtn.classList.add('hidden');
+                inspectLabelEl.textContent = `Подарок: ${activeGift.def.title}`;
+                inspectDescEl.textContent = activeGift.def.desc;
+            } else {
+                openGiftBtn.classList.remove('hidden');
+                inspectLabelEl.textContent = 'Подарок: Запечатанная коробка с бантом';
+                inspectDescEl.textContent = 'Покрутите подарок, чтобы рассмотреть упаковку, или нажмите «Открыть подарок»!';
+            }
+        }
+
+        function openCurrentGift() {
+            if (!activeGift || activeGift.isOpened) return;
+            activeGift.isOpened = true;
+            activeGift.prizeModel.visible = true;
+
+            // Update counter
+            const openedTotal = giftBoxes.filter(g => g.isOpened).length;
+            document.getElementById('opened-count').textContent = openedTotal;
+
+            // Magical sound + Confetti burst right at the gift position
+            playChime([523.25, 659.25, 783.99, 1046.5], 0.45);
+            spawnConfettiBurst(activeGift.root.position);
+            updateInspectHUD();
+        }
+
+        function spinGiftStep() {
+            if (!activeGift) return;
+            inspectRotOffset.y += Math.PI / 2;
+            playChime([659.25], 0.12);
+        }
+
+        function returnGift() {
+            if (!activeGift) return;
+            activeGift = null;
+            controls.enabled = true;
+            inspectHudEl.classList.add('hidden');
+            closeInspectBtn.classList.add('hidden');
+            vignetteEl.classList.remove('inspect-mode');
+            inspectLight.intensity = 0;
+            playChime([440, 349.23], 0.2);
+        }
+
+        // Camera View Presets for smooth room exploration
+        let targetCamPos = null;
+        let targetLookAt = null;
+
+        function setCameraPreset(preset) {
+            if (activeGift) returnGift();
+            if (preset === 'center') {
+                targetCamPos = new THREE.Vector3(0.2, 2.05, 5.4);
+                targetLookAt = new THREE.Vector3(0, 1.35, -1.2);
+            } else if (preset === 'tree') {
+                targetCamPos = new THREE.Vector3(-0.3, 1.55, 1.45);
+                targetLookAt = new THREE.Vector3(-0.65, 1.25, -2.5);
+            } else if (preset === 'sofa') {
+                targetCamPos = new THREE.Vector3(0.75, 1.65, 1.55);
+                targetLookAt = new THREE.Vector3(2.45, 0.85, -1.4);
+            } else if (preset === 'fireplace') {
+                targetCamPos = new THREE.Vector3(-0.55, 1.5, 1.25);
+                targetLookAt = new THREE.Vector3(-3.1, 1.0, -2.1);
+            }
+        }
+
+        // Stop preset glide when user manually drags OrbitControls
+        controls.addEventListener('start', () => {
+            targetCamPos = null;
+            targetLookAt = null;
+        });
+
+        /**
+         * ============================================================================
+         * 12. MAIN ANIMATION LOOP & WINDOW RESIZE
+         * ============================================================================
+         */
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // 1. Animate Fireplace Flames & Warm Light Flicker
+            flames.forEach(f => {
+                const wave = Math.sin(elapsed * f.userData.speed + f.userData.phase);
+                f.scale.y = 0.85 + wave * 0.25;
+                f.scale.x = 1.0 - wave * 0.1;
+                f.position.y = f.userData.baseY + wave * 0.03;
+            });
+            fireLight.intensity = 3.0 + Math.sin(elapsed * 14) * 0.28 + Math.cos(elapsed * 23) * 0.18;
+
+            // 2. Twinkle Tree Star & Fairy Bulbs
+            starMesh.rotation.y = elapsed * 0.8;
+            treeBulbs.forEach((b, idx) => {
+                const twinkle = 0.65 + 0.35 * Math.sin(elapsed * 3.2 + b.userData.phase);
+                b.scale.setScalar(twinkle);
+            });
+
+            // 3. Gentle Dust Motes Drift
+            const posAttr = dustGeo.attributes.position;
+            for (let i = 0; i < dustCount; i++) {
+                let y = posAttr.getY(i) + dt * 0.06;
+                if (y > 4.2) y = 0.2;
+                posAttr.setY(i, y);
+            }
+            posAttr.needsUpdate = true;
+
+            // 4. Smooth Camera Preset Transition
+            if (targetCamPos && targetLookAt) {
+                camera.position.lerp(targetCamPos, dt * 3.2);
+                controls.target.lerp(targetLookAt, dt * 3.2);
+                if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                    targetCamPos = null;
+                    targetLookAt = null;
+                }
+            }
+            controls.update();
+
+            // 5. Animate Gift Boxes (Inspection Lift, Lid Opening, Hover Bounce)
+            const camForward = new THREE.Vector3();
+            camera.getWorldDirection(camForward);
+            const inspectAnchor = camera.position.clone().add(camForward.multiplyScalar(1.38));
+            inspectAnchor.y -= 0.06;
+
+            giftBoxes.forEach(g => {
+                const isInspecting = (g === activeGift);
+                const isHovered = (g === hoveredGift && !activeGift);
+
+                // Target Position & Scale
+                const targetPos = isInspecting
+                    ? inspectAnchor
+                    : g.homePos.clone().add(new THREE.Vector3(0, isHovered ? 0.06 + Math.sin(elapsed * 6) * 0.015 : 0, 0));
+
+                const targetScale = isInspecting ? 1.15 : (isHovered ? 1.06 : 1.0);
+
+                g.root.position.lerp(targetPos, dt * 7.5);
+                g.root.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), dt * 8);
+
+                // Rotation
+                if (isInspecting) {
+                    // Orient relative to camera view + user drag rotation
+                    const camQuat = camera.quaternion.clone();
+                    const dragQuat = new THREE.Quaternion().setFromEuler(inspectRotOffset);
+                    const finalQuat = camQuat.multiply(dragQuat);
+                    g.root.quaternion.slerp(finalQuat, dt * 10);
+
+                    inspectLight.position.copy(camera.position).add(new THREE.Vector3(0.4, 0.6, 0.2));
+                    inspectLight.intensity = THREE.MathUtils.lerp(inspectLight.intensity, 2.4, dt * 6);
+                } else {
+                    const homeQuat = new THREE.Quaternion().setFromEuler(g.homeRot);
+                    g.root.quaternion.slerp(homeQuat, dt * 7);
+                }
+
+                // Lid Opening & Prize Reveal Animation
+                if (g.isOpened) {
+                    g.openProgress = Math.min(1, g.openProgress + dt * 2.2);
+                    const ease = 1 - Math.pow(1 - g.openProgress, 3);
+                    // Lift & tilt lid back
+                    g.lidGroup.position.y = (g.def.size[1] * 0.38) + ease * 0.32;
+                    g.lidGroup.position.z = -ease * 0.18;
+                    g.lidGroup.rotation.x = -ease * 0.85;
+
+                    // Rise & gently showcase the 3D prize inside
+                    g.prizeModel.position.y = 0.02 + ease * 0.24;
+                    g.prizeModel.rotation.y = elapsed * 0.7;
+                    const pScale = 0.2 + ease * 0.8;
+                    g.prizeModel.scale.setScalar(pScale);
+                }
+            });
+
+            // 6. Update Confetti Burst Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.userData.life -= dt * 0.95;
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    particles.splice(i, 1);
+                } else {
+                    p.userData.vel.y -= 4.2 * dt; // Gravity
+                    p.position.addScaledVector(p.userData.vel, dt);
+                    p.material.opacity = p.userData.life;
+                    p.scale.setScalar(p.userData.life);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            setTimeout(() => {
+                const loader = document.getElementById('loading-screen');
+                loader.style.opacity = '0';
+                setTimeout(() => loader.remove(), 700);
+            }, 450);
+            animate();
+        };
+    </script>
+</body>
+</html>
